@@ -20,7 +20,12 @@ test('Windows handoff requests manual quit without exit, kill, or relaunch', () 
   try {
     const result=scheduleWindowsAsarHandoff({exe:'test.exe',asar:f.asar},{spawn:(...a)=>{args=a;return child;}});
     assert.equal(result.manualQuit,true);assert.equal(result.restarting,false);assert.equal(result.handoff.phase,'starting');
-    assert.equal(args[0],'powershell.exe'); assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
+    // 必须是绝对 powershell.exe：裸 'powershell.exe' 会被 PATH 上的 Chocolatey
+    // shim 抢走，broker 变成 PowerShell 7 后再拼 $PSHOME\powershell.exe 就指向
+    // 不存在的文件，Win32_Process.Create 返回 9，换包静默失败。
+    assert.notEqual(args[0], 'powershell.exe');
+    assert.match(args[0], /[\\/]powershell\.exe$/i);
+    assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
     assert.equal(args[2].detached,false);assert.equal(args[2].windowsHide,true);
     child.emit('error',Error('spawn blocked'));assert.equal(readWindowsAsarHandoff(f.asar).phase,'failed');
     assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
